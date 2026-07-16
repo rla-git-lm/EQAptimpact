@@ -48,10 +48,6 @@ class App(tk.Tk):
         self.last_acc_var = tk.StringVar()
         ttk.Entry(top, textvariable=self.last_acc_var, width=15).grid(row=2, column=1, sticky="w")
 
-        ttk.Label(top, text="단위(선택):").grid(row=2, column=2)
-        self.unit_var = tk.StringVar()
-        ttk.Entry(top, textvariable=self.unit_var, width=12).grid(row=2, column=3, sticky="w")
-
         # 주의사항 (신빙도 조사일 입력칸 아래, 좌상단)
         notice = (
             "⚠ 주의사항\n"
@@ -157,7 +153,6 @@ class App(tk.Tk):
                 survey_date=survey,
                 last_acceptable_date=last_acc,
                 pvalue_info=pvalue_info,
-                unit=self.unit_var.get(),
             )
         except ValueError as e:
             messagebox.showwarning("데이터 없음", str(e))
