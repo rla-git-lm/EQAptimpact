@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from src.data_loader import load_excel, MissingColumnsError
-from src.weekly_stats import compute_weekly
+from src.weekly_stats import compute_weekly, ranksum_pvalue
 from src.plotter import make_figure, survey_week_present
 from src.exporter import save_figure, save_table
 
@@ -29,7 +29,7 @@ class App(tk.Tk):
         ttk.Button(top, text="엑셀 파일 선택", command=self.pick_file).grid(row=0, column=0, padx=5)
         ttk.Label(top, textvariable=self.file_var).grid(row=0, column=1, columnspan=3, sticky="w")
 
-        ttk.Label(top, text="신빙도 조사일 (YYYY-MM-DD):").grid(row=1, column=0, pady=6)
+        ttk.Label(top, text="신빙도 조사일 (YYYY-MM-DD):").grid(row=1, column=0, pady=4, sticky="w")
         self.date_var = tk.StringVar()
         ttk.Entry(top, textvariable=self.date_var, width=15).grid(row=1, column=1, sticky="w")
 
@@ -42,6 +42,20 @@ class App(tk.Tk):
         ttk.Button(top, text="분석 실행", command=self.analyze).grid(row=1, column=4, padx=8)
         ttk.Button(top, text="그래프 저장", command=self.save_graph).grid(row=1, column=5, padx=3)
         ttk.Button(top, text="표 저장(엑셀)", command=self.save_table_dialog).grid(row=1, column=6, padx=3)
+
+        ttk.Label(top, text="마지막 ACCEPTABLE 신빙도 조사일 (YYYY-MM-DD):").grid(
+            row=2, column=0, pady=4, sticky="w")
+        self.last_acc_var = tk.StringVar()
+        ttk.Entry(top, textvariable=self.last_acc_var, width=15).grid(row=2, column=1, sticky="w")
+
+        # 주의사항 (신빙도 조사일 입력칸 아래, 좌상단)
+        notice = (
+            "⚠ 주의사항\n"
+            "1) 데이터 1행(헤더)의 셀 이름은 반드시 '결과일시' - '검사항목' - '검사결과' 로 "
+            "이루어져야 합니다. (띄어쓰기 주의)"
+        )
+        ttk.Label(top, text=notice, foreground="red", justify="left",
+                  wraplength=900).grid(row=3, column=0, columnspan=7, sticky="w", pady=(6, 0))
 
         self.canvas_frame = ttk.Frame(self)
         self.canvas_frame.pack(fill="both", expand=True)
@@ -92,15 +106,21 @@ class App(tk.Tk):
             msg += f", 제외 {self.load_result.dropped_count}건(비숫자/날짜오류)"
         messagebox.showinfo("불러오기", msg)
 
-    def _survey_date(self):
-        s = self.date_var.get().strip()
+    def _parse_date(self, s, label):
+        s = s.strip()
         if not s:
             return None
         try:
             return pd.Timestamp(s)
         except Exception:
-            messagebox.showwarning("날짜 형식", "조사일 형식이 올바르지 않습니다. YYYY-MM-DD")
+            messagebox.showwarning("날짜 형식", f"{label} 형식이 올바르지 않습니다. YYYY-MM-DD")
             return None
+
+    def _survey_date(self):
+        return self._parse_date(self.date_var.get(), "신빙도 조사일")
+
+    def _last_acceptable_date(self):
+        return self._parse_date(self.last_acc_var.get(), "마지막 ACCEPTABLE 신빙도 조사일")
 
     def analyze(self):
         if self.load_result is None:
@@ -114,13 +134,26 @@ class App(tk.Tk):
             return
         item = self.item_var.get()
         survey = self._survey_date()
+        last_acc = self._last_acceptable_date()
         if survey is not None and not survey_week_present(self.weekly, item, survey):
-            messagebox.showinfo("안내", "조사일이 데이터 주 범위 밖이라 화살표는 생략됩니다.")
+            messagebox.showinfo("안내", "신빙도 조사일이 데이터 주 범위 밖이라 화살표는 생략됩니다.")
+        if last_acc is not None and not survey_week_present(self.weekly, item, last_acc):
+            messagebox.showinfo(
+                "안내", "마지막 ACCEPTABLE 조사일이 데이터 주 범위 밖이라 표시/검정은 생략됩니다.")
+
+        # Wilcoxon rank-sum: 두 주의 검사결과 원자료 비교 (p-value)
+        pvalue_info = ranksum_pvalue(self.load_result.data, item, survey, last_acc)
+
         # Close previous figure if present (avoid figure leak)
         if self.current_fig is not None:
             plt.close(self.current_fig)
         try:
-            self.current_fig = make_figure(self.weekly, item, survey_date=survey)
+            self.current_fig = make_figure(
+                self.weekly, item,
+                survey_date=survey,
+                last_acceptable_date=last_acc,
+                pvalue_info=pvalue_info,
+            )
         except ValueError as e:
             messagebox.showwarning("데이터 없음", str(e))
             return

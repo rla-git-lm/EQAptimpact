@@ -37,7 +37,17 @@ def _add_trendline(ax, x_idx, y, color, label):
         ax.plot(x_idx, np.polyval(coeffs, x_idx), "--", color=color, label=label)
 
 
-def make_figure(weekly: pd.DataFrame, item: str, survey_date=None):
+def _week_index(sub: pd.DataFrame, date):
+    """sub(항목별 주간표)에서 date가 속한 주의 행 인덱스. 없으면 None."""
+    if date is None:
+        return None
+    target = week_start_sunday(pd.Timestamp(date))
+    match = sub.index[sub["week_start"] == target].tolist()
+    return match[0] if match else None
+
+
+def make_figure(weekly: pd.DataFrame, item: str, survey_date=None,
+                last_acceptable_date=None, pvalue_info=None):
     sub = _item_frame(weekly, item)
     x = list(range(len(sub)))
     labels = [d.strftime("%Y-%m-%d") for d in sub["week_start"]]
@@ -53,21 +63,61 @@ def make_figure(weekly: pd.DataFrame, item: str, survey_date=None):
     ax.set_title(item)
     ax.set_xlabel("주 시작일(일요일)")
     ax.set_ylabel("검사결과")
-    ax.legend()
 
-    if survey_date is not None:
-        target = week_start_sunday(pd.Timestamp(survey_date))
-        match = sub.index[sub["week_start"] == target].tolist()
-        if match:
-            i = match[0]
-            for col, color in [("median", "tab:blue"), ("mean", "tab:orange")]:
-                yval = sub[col].iloc[i]
-                ax.annotate(
-                    f"신빙도 조사주\n{col}={yval:.2f}",
-                    xy=(i, yval),
-                    xytext=(i, yval + (abs(yval) * 0.1 + 1)),
-                    ha="center", color=color,
-                    arrowprops=dict(arrowstyle="->", color=color),
-                )
-    fig.tight_layout()
+    # 데이터 위쪽에 라벨용 여백(headroom) 확보 → 라벨이 곡선과 겹치지 않도록
+    ymin = min(sub["median"].min(), sub["mean"].min())
+    ymax = max(sub["median"].max(), sub["mean"].max())
+    span = (ymax - ymin) or (abs(ymax) or 1.0)
+    ax.set_ylim(ymin - span * 0.10, ymax + span * 0.55)
+    label_y_median = ymax + span * 0.28
+    label_y_mean = ymax + span * 0.44
+
+    # 마지막 acceptable 조사주: 세로 점선으로 표시
+    last_i = _week_index(sub, last_acceptable_date)
+    if last_i is not None:
+        ax.axvline(last_i, color="tab:green", ls=":", alpha=0.7,
+                   label="마지막 acceptable 주")
+
+    # 신빙도 조사주: 세로선 + 데이터 위쪽 바깥 여백에 라벨(화살표는 실제 지점으로)
+    survey_i = _week_index(sub, survey_date)
+    if survey_i is not None:
+        ax.axvline(survey_i, color="tab:red", ls=":", alpha=0.5)
+        n = len(sub)
+        # 가장자리 주에서 라벨이 잘리지 않도록 정렬 방향 조정
+        if survey_i >= n * 2 / 3:
+            ha = "right"
+        elif survey_i <= n / 3:
+            ha = "left"
+        else:
+            ha = "center"
+        for col, color, ly in [("median", "tab:blue", label_y_median),
+                               ("mean", "tab:orange", label_y_mean)]:
+            yval = sub[col].iloc[survey_i]
+            ax.annotate(
+                f"신빙도 조사주 {col}={yval:.2f}",
+                xy=(survey_i, yval),
+                xytext=(survey_i, ly),
+                ha=ha, va="bottom", color=color, fontsize=9,
+                arrowprops=dict(arrowstyle="->", color=color),
+            )
+
+    # 범례는 축 바깥(오른쪽)에 배치해 데이터/라벨과 겹치지 않도록 함
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0),
+              borderaxespad=0, fontsize=8)
+
+    # p-value 박스: 축 바깥 오른쪽 여백(범례 아래)에 배치해 데이터/라벨과 분리
+    if pvalue_info is not None:
+        pvalue, n_survey, n_last = pvalue_info
+        ax.text(
+            1.01, 0.55,
+            "Wilcoxon rank-sum\n"
+            f"p = {pvalue:.4f}\n"
+            f"신빙도 조사주 n={n_survey}\n"
+            f"vs 마지막 acceptable\n주 n={n_last}",
+            transform=ax.transAxes, va="top", ha="left", fontsize=8,
+            bbox=dict(boxstyle="round", facecolor="lightyellow", alpha=0.9),
+        )
+
+    # 오른쪽 20%를 범례 공간으로 확보
+    fig.tight_layout(rect=[0, 0, 0.80, 1])
     return fig
