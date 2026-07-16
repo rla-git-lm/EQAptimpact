@@ -1,0 +1,44 @@
+import matplotlib
+matplotlib.use("Agg")
+import pandas as pd
+import pytest
+from src.weekly_stats import compute_weekly
+from src.plotter import make_figure, survey_week_present
+
+
+def _weekly():
+    data = pd.DataFrame({
+        "결과일시": pd.to_datetime(["2026-01-04", "2026-01-11", "2026-01-18"]),
+        "검사항목": ["Glucose", "Glucose", "Glucose"],
+        "검사결과": [100.0, 110.0, 120.0],
+    })
+    return compute_weekly(data)
+
+
+def test_make_figure_has_median_mean_and_trendlines():
+    fig = make_figure(_weekly(), "Glucose", survey_date=None)
+    ax = fig.axes[0]
+    labels = [ln.get_label() for ln in ax.get_lines()]
+    assert any("median" in l for l in labels)
+    assert any("mean" in l for l in labels)
+    # two data lines + two trendlines = at least 4 lines
+    assert len(ax.get_lines()) >= 4
+    assert ax.get_title() == "Glucose"
+
+
+def test_survey_week_present_true_and_false():
+    w = _weekly()
+    assert survey_week_present(w, "Glucose", "2026-01-13") is True   # week of 01-11
+    assert survey_week_present(w, "Glucose", "2026-02-01") is False  # outside range
+
+
+def test_make_figure_with_survey_date_adds_annotations():
+    fig = make_figure(_weekly(), "Glucose", survey_date="2026-01-13")
+    ax = fig.axes[0]
+    # two arrows (median + mean) -> two annotations
+    assert len(ax.texts) >= 2
+
+
+def test_make_figure_unknown_item_raises():
+    with pytest.raises(ValueError):
+        make_figure(_weekly(), "Nonexistent", survey_date=None)
