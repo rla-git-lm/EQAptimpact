@@ -42,3 +42,26 @@ def test_make_figure_with_survey_date_adds_annotations():
 def test_make_figure_unknown_item_raises():
     with pytest.raises(ValueError):
         make_figure(_weekly(), "Nonexistent", survey_date=None)
+
+
+def test_make_figure_shows_pvalue_text():
+    fig = make_figure(
+        _weekly(), "Glucose",
+        survey_date="2026-01-13",
+        last_acceptable_date="2026-01-04",
+        pvalue_info=(0.0345, 3, 4),
+    )
+    ax = fig.axes[0]
+    texts = [t.get_text() for t in ax.texts]
+    assert any("Wilcoxon rank-sum" in t and "p = 0.0345" in t for t in texts)
+
+
+def test_make_figure_marks_last_acceptable_week():
+    fig = make_figure(
+        _weekly(), "Glucose",
+        survey_date="2026-01-13",
+        last_acceptable_date="2026-01-04",
+    )
+    ax = fig.axes[0]
+    labels = [ln.get_label() for ln in ax.get_lines()]
+    assert any("마지막 acceptable 주" in l for l in labels)
