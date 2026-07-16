@@ -39,6 +39,21 @@ def test_make_figure_with_survey_date_adds_annotations():
     assert len(ax.texts) >= 2
 
 
+def test_make_figure_unit_in_title_and_ylabel():
+    fig = make_figure(_weekly(), "Glucose", unit="mg/dL")
+    ax = fig.axes[0]
+    assert ax.get_title() == "Glucose(mg/dL)"
+    assert ax.get_ylabel() == "검사결과(mg/dL)"
+
+
+def test_make_figure_without_unit_omits_parentheses():
+    for unit in (None, "", "   "):
+        fig = make_figure(_weekly(), "Glucose", unit=unit)
+        ax = fig.axes[0]
+        assert ax.get_title() == "Glucose"
+        assert ax.get_ylabel() == "검사결과"
+
+
 def test_make_figure_unknown_item_raises():
     with pytest.raises(ValueError):
         make_figure(_weekly(), "Nonexistent", survey_date=None)
