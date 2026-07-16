@@ -69,10 +69,14 @@ def _annotate_week(ax, sub, week_i, prefix, y_median, y_mean, vline_color):
 
 
 def make_figure(weekly: pd.DataFrame, item: str, survey_date=None,
-                last_acceptable_date=None, pvalue_info=None):
+                last_acceptable_date=None, pvalue_info=None, unit=None):
     sub = _item_frame(weekly, item)
     x = list(range(len(sub)))
     labels = [d.strftime("%Y-%m-%d") for d in sub["week_start"]]
+
+    # 단위는 선택 입력 — 있으면 제목/축 라벨에 '(단위)'로 표기
+    unit = (unit or "").strip()
+    suffix = f"({unit})" if unit else ""
 
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.plot(x, sub["median"], "-o", color="tab:blue", label="weekly median")
@@ -82,9 +86,9 @@ def make_figure(weekly: pd.DataFrame, item: str, survey_date=None,
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=45, ha="right")
-    ax.set_title(item)
+    ax.set_title(f"{item}{suffix}")
     ax.set_xlabel("주 시작일(일요일)")
-    ax.set_ylabel("검사결과")
+    ax.set_ylabel(f"검사결과{suffix}")
 
     # 데이터 위쪽에 라벨용 여백(headroom) 확보 → 라벨이 곡선과 겹치지 않도록
     ymin = min(sub["median"].min(), sub["mean"].min())
