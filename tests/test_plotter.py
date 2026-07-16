@@ -56,12 +56,17 @@ def test_make_figure_shows_pvalue_text():
     assert any("Wilcoxon rank-sum" in t and "p = 0.0345" in t for t in texts)
 
 
-def test_make_figure_marks_last_acceptable_week():
+def test_make_figure_marks_last_acceptable_week_with_arrows_not_legend():
     fig = make_figure(
         _weekly(), "Glucose",
         survey_date="2026-01-13",
         last_acceptable_date="2026-01-04",
     )
     ax = fig.axes[0]
-    labels = [ln.get_label() for ln in ax.get_lines()]
-    assert any("마지막 acceptable 주" in l for l in labels)
+    # 마지막 acceptable 주는 화살표 주석(median/mean 값)으로 표시됨
+    texts = [t.get_text() for t in ax.texts]
+    assert any("마지막 acceptable 주 median=" in t for t in texts)
+    assert any("마지막 acceptable 주 mean=" in t for t in texts)
+    # 범례(라인 라벨)에는 '마지막 acceptable 주'가 없어야 함
+    line_labels = [ln.get_label() for ln in ax.get_lines()]
+    assert not any("마지막 acceptable 주" in l for l in line_labels)
