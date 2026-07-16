@@ -1,8 +1,9 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import matplotlib
-matplotlib.use("TkAgg")
+matplotlib.use("TkAgg")  # Must set before importing plotter
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from src.data_loader import load_excel, MissingColumnsError
@@ -71,6 +72,17 @@ class App(tk.Tk):
         except Exception as e:
             messagebox.showerror("파일 오류", str(e))
             return
+        # Reset stale analysis and UI state from previous file
+        self.weekly = None
+        if self.current_fig is not None:
+            plt.close(self.current_fig)
+            self.current_fig = None
+        if self.canvas:
+            self.canvas.get_tk_widget().destroy()
+            self.canvas = None
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+
         self.file_var.set(path)
         self.item_combo["values"] = self.load_result.items
         if self.load_result.items:
@@ -104,6 +116,9 @@ class App(tk.Tk):
         survey = self._survey_date()
         if survey is not None and not survey_week_present(self.weekly, item, survey):
             messagebox.showinfo("안내", "조사일이 데이터 주 범위 밖이라 화살표는 생략됩니다.")
+        # Close previous figure if present (avoid figure leak)
+        if self.current_fig is not None:
+            plt.close(self.current_fig)
         try:
             self.current_fig = make_figure(self.weekly, item, survey_date=survey)
         except ValueError as e:
