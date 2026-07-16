@@ -46,6 +46,28 @@ def _week_index(sub: pd.DataFrame, date):
     return match[0] if match else None
 
 
+def _annotate_week(ax, sub, week_i, prefix, y_median, y_mean, vline_color):
+    """지정 주(week_i)에 세로 점선 + median/mean 화살표 라벨(값 표시)을 그린다."""
+    n = len(sub)
+    ax.axvline(week_i, color=vline_color, ls=":", alpha=0.5)
+    # 가장자리 주에서 라벨이 잘리지 않도록 정렬 방향 조정
+    if week_i >= n * 2 / 3:
+        ha = "right"
+    elif week_i <= n / 3:
+        ha = "left"
+    else:
+        ha = "center"
+    for col, color, ly in [("median", "tab:blue", y_median),
+                           ("mean", "tab:orange", y_mean)]:
+        yval = sub[col].iloc[week_i]
+        ax.annotate(
+            f"{prefix} {col}={yval:.2f}",
+            xy=(week_i, yval), xytext=(week_i, ly),
+            ha=ha, va="bottom", color=color, fontsize=9,
+            arrowprops=dict(arrowstyle="->", color=color),
+        )
+
+
 def make_figure(weekly: pd.DataFrame, item: str, survey_date=None,
                 last_acceptable_date=None, pvalue_info=None):
     sub = _item_frame(weekly, item)
@@ -68,38 +90,19 @@ def make_figure(weekly: pd.DataFrame, item: str, survey_date=None,
     ymin = min(sub["median"].min(), sub["mean"].min())
     ymax = max(sub["median"].max(), sub["mean"].max())
     span = (ymax - ymin) or (abs(ymax) or 1.0)
-    ax.set_ylim(ymin - span * 0.10, ymax + span * 0.55)
-    label_y_median = ymax + span * 0.28
-    label_y_mean = ymax + span * 0.44
+    ax.set_ylim(ymin - span * 0.10, ymax + span * 0.62)
 
-    # 마지막 acceptable 조사주: 세로 점선으로 표시
+    # 마지막 acceptable 조사주: 화살표 라벨(median/mean 값) — 데이터 바로 위쪽 여백
     last_i = _week_index(sub, last_acceptable_date)
     if last_i is not None:
-        ax.axvline(last_i, color="tab:green", ls=":", alpha=0.7,
-                   label="마지막 acceptable 주")
+        _annotate_week(ax, sub, last_i, "마지막 acceptable 주",
+                       ymax + span * 0.16, ymax + span * 0.28, "tab:green")
 
-    # 신빙도 조사주: 세로선 + 데이터 위쪽 바깥 여백에 라벨(화살표는 실제 지점으로)
+    # 신빙도 조사주: 화살표 라벨(median/mean 값) — 위쪽 여백 상단
     survey_i = _week_index(sub, survey_date)
     if survey_i is not None:
-        ax.axvline(survey_i, color="tab:red", ls=":", alpha=0.5)
-        n = len(sub)
-        # 가장자리 주에서 라벨이 잘리지 않도록 정렬 방향 조정
-        if survey_i >= n * 2 / 3:
-            ha = "right"
-        elif survey_i <= n / 3:
-            ha = "left"
-        else:
-            ha = "center"
-        for col, color, ly in [("median", "tab:blue", label_y_median),
-                               ("mean", "tab:orange", label_y_mean)]:
-            yval = sub[col].iloc[survey_i]
-            ax.annotate(
-                f"신빙도 조사주 {col}={yval:.2f}",
-                xy=(survey_i, yval),
-                xytext=(survey_i, ly),
-                ha=ha, va="bottom", color=color, fontsize=9,
-                arrowprops=dict(arrowstyle="->", color=color),
-            )
+        _annotate_week(ax, sub, survey_i, "신빙도 조사주",
+                       ymax + span * 0.42, ymax + span * 0.54, "tab:red")
 
     # 범례는 축 바깥(오른쪽)에 배치해 데이터/라벨과 겹치지 않도록 함
     ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0),
