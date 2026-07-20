@@ -20,9 +20,10 @@
 
 ## 🖥️ 화면 예시
 
-> _(스크린샷을 여기에 추가하세요 — 예: `docs/screenshot.png`)_
->
-> `![프로그램 화면](docs/screenshot.png)`
+![프로그램 화면](screenshot.png)
+
+> 검사항목별 주간 median·mean 추세와 선형회귀 추세선, 신빙도 조사주·마지막 acceptable 조사주 화살표 표시,
+> Wilcoxon rank-sum 검정 p-value, 그리고 하단의 주간 통계표를 한 화면에서 확인할 수 있습니다.
 
 ---
 
